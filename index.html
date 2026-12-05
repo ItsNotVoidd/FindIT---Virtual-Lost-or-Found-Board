@@ -1,0 +1,1855 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FindIt – Virtual Lost & Found Board</title>
+  <style>
+    /* ===================== RESET & BASE ===================== */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --primary: #4f46e5;
+      --primary-dark: #3730a3;
+      --primary-light: #e0e7ff;
+      --lost: #ef4444;
+      --lost-bg: #fef2f2;
+      --lost-border: #fecaca;
+      --found: #10b981;
+      --found-bg: #ecfdf5;
+      --found-border: #a7f3d0;
+      --returned: #6b7280;
+      --returned-bg: #f3f4f6;
+      --returned-border: #d1d5db;
+      --warning: #f59e0b;
+      --warning-bg: #fffbeb;
+      --text: #111827;
+      --text-secondary: #6b7280;
+      --text-light: #9ca3af;
+      --bg: #f9fafb;
+      --surface: #ffffff;
+      --border: #e5e7eb;
+      --radius: 12px;
+      --radius-sm: 8px;
+      --shadow: 0 1px 3px rgba(0,0,0,.08), 0 4px 16px rgba(0,0,0,.06);
+      --shadow-lg: 0 4px 6px rgba(0,0,0,.05), 0 10px 30px rgba(0,0,0,.12);
+      --transition: 0.18s ease;
+    }
+    html { scroll-behavior: smooth; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      line-height: 1.5;
+    }
+    a { color: inherit; text-decoration: none; }
+    button { cursor: pointer; border: none; background: none; font-family: inherit; }
+    input, select, textarea { font-family: inherit; }
+
+    /* ===================== SCROLLBAR ===================== */
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #d1d5db; border-radius: 99px; }
+
+    /* ===================== HEADER ===================== */
+    header {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      position: sticky; top: 0; z-index: 100;
+      box-shadow: 0 1px 8px rgba(0,0,0,.06);
+    }
+    .header-inner {
+      max-width: 1200px; margin: 0 auto;
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 0 20px; height: 60px; gap: 16px;
+    }
+    .logo {
+      display: flex; align-items: center; gap: 10px;
+      font-size: 1.25rem; font-weight: 800; color: var(--primary);
+      white-space: nowrap;
+    }
+    .logo-icon { font-size: 1.5rem; }
+    .logo span { color: var(--text); font-weight: 400; font-size: 0.9rem; margin-left: 2px; opacity: .6; }
+    nav { display: flex; align-items: center; gap: 4px; }
+    nav button {
+      padding: 7px 14px; border-radius: var(--radius-sm);
+      font-size: 0.875rem; font-weight: 500; color: var(--text-secondary);
+      transition: background var(--transition), color var(--transition);
+    }
+    nav button:hover { background: var(--bg); color: var(--text); }
+    nav button.active { background: var(--primary-light); color: var(--primary); font-weight: 600; }
+    .btn-post-header {
+      background: var(--primary); color: white !important;
+      padding: 8px 18px !important; border-radius: var(--radius-sm);
+      font-weight: 600 !important; font-size: 0.875rem;
+      transition: background var(--transition), transform var(--transition), box-shadow var(--transition);
+    }
+    .btn-post-header:hover { background: var(--primary-dark) !important; transform: translateY(-1px); box-shadow: 0 4px 12px rgba(79,70,229,.35); }
+
+    /* ===================== MAIN LAYOUT ===================== */
+    main { max-width: 1200px; margin: 0 auto; padding: 28px 20px; }
+
+    /* ===================== VIEWS ===================== */
+    .view { display: none; opacity: 0; }
+    .view.active { display: block; animation: viewFadeIn .28s ease forwards; }
+    @keyframes viewFadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+
+    /* ===================== HERO (Board view top) ===================== */
+    .hero {
+      background: linear-gradient(135deg, var(--primary) 0%, #7c3aed 100%);
+      border-radius: var(--radius); padding: 36px 32px; margin-bottom: 28px;
+      color: white; position: relative; overflow: hidden;
+      animation: heroEntrance .5s cubic-bezier(.22,.68,0,1.2) both;
+    }
+    @keyframes heroEntrance { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: none; } }
+    .hero::after {
+      content: ''; position: absolute; right: -60px; top: -60px;
+      width: 240px; height: 240px; border-radius: 50%;
+      background: rgba(255,255,255,.07);
+      animation: orb1 8s ease-in-out infinite alternate;
+    }
+    .hero::before {
+      content: ''; position: absolute; right: 60px; bottom: -80px;
+      width: 180px; height: 180px; border-radius: 50%;
+      background: rgba(255,255,255,.05);
+      animation: orb2 10s ease-in-out infinite alternate;
+    }
+    @keyframes orb1 { from { transform: scale(1) translate(0,0); } to { transform: scale(1.15) translate(-20px,15px); } }
+    @keyframes orb2 { from { transform: scale(1) translate(0,0); } to { transform: scale(1.1) translate(20px,-20px); } }
+    .hero h1 { font-size: clamp(1.4rem, 3vw, 2rem); font-weight: 800; margin-bottom: 8px; }
+    .hero p { opacity: .85; font-size: 0.95rem; max-width: 480px; }
+    .hero-stats {
+      display: flex; gap: 24px; margin-top: 20px; flex-wrap: wrap;
+    }
+    .hero-stat {
+      background: rgba(255,255,255,.15); border-radius: var(--radius-sm);
+      padding: 10px 18px; backdrop-filter: blur(4px);
+    }
+    .hero-stat-num { font-size: 1.5rem; font-weight: 800; line-height: 1; }
+    .hero-stat-label { font-size: 0.75rem; opacity: .8; margin-top: 2px; }
+
+    /* ===================== FILTERS ===================== */
+    .filters-bar {
+      display: flex; gap: 10px; flex-wrap: wrap;
+      align-items: center; margin-bottom: 20px;
+    }
+    .search-wrap {
+      position: relative; flex: 1; min-width: 200px;
+    }
+    .search-wrap .icon {
+      position: absolute; left: 12px; top: 50%; transform: translateY(-50%);
+      color: var(--text-light); font-size: 1rem; pointer-events: none;
+    }
+    .search-input {
+      width: 100%; padding: 10px 12px 10px 36px;
+      border: 1.5px solid var(--border); border-radius: var(--radius-sm);
+      font-size: 0.875rem; background: var(--surface);
+      transition: border-color var(--transition), box-shadow var(--transition);
+      outline: none;
+    }
+    .search-input:focus { border-color: var(--primary); box-shadow: 0 0 0 3px var(--primary-light); }
+    .filter-select {
+      padding: 10px 36px 10px 12px; border: 1.5px solid var(--border); border-radius: var(--radius-sm);
+      font-size: 0.875rem; background: var(--surface); color: var(--text);
+      outline: none; cursor: pointer;
+      transition: border-color var(--transition), box-shadow var(--transition);
+      appearance: none;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%236b7280' d='M6 8L2 4h8z'/%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right 10px center;
+      background-size: 12px;
+    }
+    .filter-select:hover { border-color: var(--primary); background-color: var(--primary-light); }
+    .filter-select:focus { border-color: var(--primary); box-shadow: 0 0 0 3px var(--primary-light); }
+    .filter-chips { display: flex; gap: 6px; flex-wrap: wrap; }
+    .chip {
+      padding: 7px 14px; border-radius: 99px; font-size: 0.8rem; font-weight: 500;
+      border: 1.5px solid var(--border); background: var(--surface); color: var(--text-secondary);
+      transition: all var(--transition);
+    }
+    .chip:hover { border-color: var(--primary); color: var(--primary); background: var(--primary-light); }
+    .chip.active-all { border-color: var(--primary); background: var(--primary); color: white; }
+    .chip.active-lost { border-color: var(--lost); background: var(--lost); color: white; }
+    .chip.active-found { border-color: var(--found); background: var(--found); color: white; }
+    .chip.active-returned { border-color: var(--returned); background: var(--returned); color: white; }
+
+    /* ===================== CARDS GRID ===================== */
+    .cards-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+      gap: 18px;
+    }
+    .card {
+      background: var(--surface); border-radius: var(--radius);
+      border: 1.5px solid var(--border);
+      box-shadow: var(--shadow); overflow: hidden;
+      transition: transform var(--transition), box-shadow var(--transition);
+      display: flex; flex-direction: column;
+    }
+    .card:hover { transform: translateY(-3px); box-shadow: var(--shadow-lg); }
+    .card-header {
+      padding: 16px 18px 12px;
+      display: flex; align-items: flex-start; justify-content: space-between; gap: 10px;
+    }
+    .card-badge {
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 4px 10px; border-radius: 99px; font-size: 0.72rem; font-weight: 700;
+      text-transform: uppercase; letter-spacing: .04em;
+    }
+    .badge-lost { background: var(--lost-bg); color: var(--lost); border: 1px solid var(--lost-border); }
+    .badge-found { background: var(--found-bg); color: var(--found); border: 1px solid var(--found-border); }
+    .badge-returned { background: var(--returned-bg); color: var(--returned); border: 1px solid var(--returned-border); }
+    .card-category {
+      font-size: 0.75rem; color: var(--text-light);
+      background: var(--bg); border-radius: 99px; padding: 3px 10px;
+      border: 1px solid var(--border);
+    }
+    .card-body { padding: 0 18px 14px; flex: 1; }
+    .card-title { font-size: 1rem; font-weight: 700; margin-bottom: 6px; color: var(--text); }
+    .card-location {
+      font-size: 0.8rem; color: var(--text-secondary);
+      display: flex; align-items: center; gap: 5px; margin-bottom: 6px;
+    }
+    .card-desc {
+      font-size: 0.82rem; color: var(--text-secondary);
+      display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+      line-height: 1.5;
+    }
+    .card-date { font-size: 0.75rem; color: var(--text-light); margin-top: 8px; }
+    .card-footer {
+      padding: 10px 18px 14px;
+      display: flex; gap: 8px; flex-wrap: wrap; border-top: 1px solid var(--border);
+      background: var(--bg);
+    }
+    .btn { display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border-radius: var(--radius-sm); font-size: 0.8rem; font-weight: 600; transition: all var(--transition); }
+    .btn-primary { background: var(--primary); color: white; }
+    .btn-primary:hover { background: var(--primary-dark); transform: translateY(-1px); box-shadow: 0 3px 10px rgba(79,70,229,.3); }
+    .btn-outline { background: var(--surface); color: var(--text); border: 1.5px solid var(--border); }
+    .btn-outline:hover { border-color: var(--primary); color: var(--primary); background: var(--primary-light); }
+    .btn-success { background: var(--found); color: white; }
+    .btn-success:hover { background: #059669; transform: translateY(-1px); }
+    .btn-danger { background: var(--lost-bg); color: var(--lost); border: 1.5px solid var(--lost-border); }
+    .btn-danger:hover { background: var(--lost); color: white; }
+    .btn-sm { padding: 6px 10px; font-size: 0.75rem; }
+    .btn:disabled { opacity: .5; cursor: not-allowed; transform: none !important; }
+
+    /* ===================== EMPTY STATE ===================== */
+    .empty-state {
+      grid-column: 1 / -1; text-align: center;
+      padding: 60px 20px;
+    }
+    .empty-icon { font-size: 3.5rem; margin-bottom: 16px; }
+    .empty-state h3 { font-size: 1.1rem; font-weight: 700; margin-bottom: 8px; }
+    .empty-state p { color: var(--text-secondary); font-size: 0.9rem; }
+    .empty-welcome {
+      grid-column: 1 / -1;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      padding: 48px 20px 60px; text-align: center; gap: 0;
+    }
+    .empty-welcome-icon {
+      font-size: 4rem; margin-bottom: 20px;
+      animation: floatIcon 3s ease-in-out infinite;
+    }
+    @keyframes floatIcon { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-10px)} }
+    .empty-welcome h2 { font-size: 1.5rem; font-weight: 800; margin-bottom: 10px; color: var(--text); }
+    .empty-welcome p { color: var(--text-secondary); font-size: 0.95rem; max-width: 400px; line-height: 1.6; margin-bottom: 28px; }
+    .empty-welcome-actions { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; }
+    .empty-welcome-step {
+      display: flex; align-items: flex-start; gap: 12px; text-align: left;
+      background: var(--surface); border: 1.5px solid var(--border); border-radius: var(--radius);
+      padding: 14px 18px; max-width: 220px; box-shadow: var(--shadow);
+      transition: transform .2s ease, box-shadow .2s ease;
+    }
+    .empty-welcome-step:hover { transform: translateY(-3px); box-shadow: var(--shadow-lg); }
+    .empty-welcome-step-icon { font-size: 1.5rem; flex-shrink: 0; }
+    .empty-welcome-step-text strong { display: block; font-size: .85rem; font-weight: 700; margin-bottom: 3px; }
+    .empty-welcome-step-text span { font-size: .78rem; color: var(--text-secondary); line-height: 1.4; }
+
+    /* ===================== POST FORM ===================== */
+    .form-container {
+      max-width: 640px; margin: 0 auto;
+      background: var(--surface); border-radius: var(--radius);
+      border: 1.5px solid var(--border); box-shadow: var(--shadow);
+      overflow: hidden;
+    }
+    .form-header {
+      padding: 24px 28px 20px;
+      border-bottom: 1px solid var(--border);
+      background: linear-gradient(135deg, var(--primary-light), #f5f3ff);
+    }
+    .form-header h2 { font-size: 1.3rem; font-weight: 800; color: var(--primary); margin-bottom: 4px; }
+    .form-header p { font-size: 0.875rem; color: var(--text-secondary); }
+    .form-body { padding: 24px 28px; }
+    .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    @media (max-width: 520px) { .form-row { grid-template-columns: 1fr; } }
+    .form-group { margin-bottom: 18px; }
+    .form-group label {
+      display: block; font-size: 0.82rem; font-weight: 600;
+      color: var(--text); margin-bottom: 6px;
+    }
+    .form-group label .req { color: var(--lost); margin-left: 2px; }
+    .form-control {
+      width: 100%; padding: 10px 13px;
+      border: 1.5px solid var(--border); border-radius: var(--radius-sm);
+      font-size: 0.875rem; background: var(--surface); color: var(--text);
+      outline: none; transition: border-color var(--transition), box-shadow var(--transition);
+    }
+    .form-control:focus { border-color: var(--primary); box-shadow: 0 0 0 3px var(--primary-light); }
+    .form-control.error { border-color: var(--lost); box-shadow: 0 0 0 3px var(--lost-bg); }
+    select.form-control {
+      appearance: none;
+      padding-right: 36px;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 14 14'%3E%3Cpath fill='%234f46e5' d='M7 9L3 5h8z'/%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right 10px center;
+      background-size: 14px;
+      cursor: pointer;
+    }
+    select.form-control:hover { border-color: var(--primary); background-color: var(--primary-light); }
+    textarea.form-control { resize: vertical; min-height: 90px; }
+    .error-msg { font-size: 0.75rem; color: var(--lost); margin-top: 4px; display: none; }
+    .error-msg.show { display: block; }
+    .type-toggle { display: flex; gap: 0; border-radius: var(--radius-sm); overflow: hidden; border: 1.5px solid var(--border); }
+    .type-btn {
+      flex: 1; padding: 10px; font-size: 0.875rem; font-weight: 600;
+      background: var(--surface); color: var(--text-secondary);
+      transition: all var(--transition); text-align: center;
+    }
+    .type-btn:hover { background: var(--bg); }
+    .type-btn.lost-active { background: var(--lost); color: white; }
+    .type-btn.found-active { background: var(--found); color: white; }
+    .form-footer { padding: 16px 28px 24px; display: flex; gap: 10px; justify-content: flex-end; }
+
+    /* ===================== TOAST ===================== */
+    #toast-container {
+      position: fixed; bottom: 24px; right: 24px; z-index: 9999;
+      display: flex; flex-direction: column; gap: 10px; pointer-events: none;
+    }
+    .toast {
+      background: var(--text); color: white;
+      padding: 12px 18px; border-radius: var(--radius-sm);
+      font-size: 0.85rem; font-weight: 500;
+      box-shadow: var(--shadow-lg); pointer-events: auto;
+      animation: slideIn .35s cubic-bezier(.22,.68,0,1.2);
+      display: flex; align-items: center; gap: 10px;
+      max-width: 320px;
+    }
+    .toast.success { background: #065f46; border-left: 4px solid var(--found); }
+    .toast.error { background: #7f1d1d; border-left: 4px solid var(--lost); }
+    .toast.info { background: #1e3a8a; border-left: 4px solid var(--primary); }
+    .toast.fade-out { animation: fadeOut .3s ease forwards; }
+    @keyframes slideIn { from { transform: translateX(120%) scale(.9); opacity: 0; } to { transform: translateX(0) scale(1); opacity: 1; } }
+    @keyframes fadeOut { from { opacity: 1; transform: translateX(0); } to { opacity: 0; transform: translateX(60px); } }
+
+    /* ===================== MODAL ===================== */
+    .modal-overlay {
+      position: fixed; inset: 0; background: rgba(0,0,0,.45);
+      z-index: 500; display: flex; align-items: center; justify-content: center;
+      padding: 20px; backdrop-filter: blur(2px);
+      animation: fadeInBg .2s ease;
+    }
+    .modal-overlay.hidden { display: none; }
+    @keyframes fadeInBg { from { opacity: 0; } to { opacity: 1; } }
+    .modal {
+      background: var(--surface); border-radius: var(--radius);
+      max-width: 500px; width: 100%; box-shadow: var(--shadow-lg);
+      animation: modalIn .28s cubic-bezier(.22,.68,0,1.2);
+      overflow: hidden; max-height: 90vh; overflow-y: auto;
+    }
+    @keyframes modalIn { from { transform: scale(.92) translateY(16px); opacity: 0; } to { transform: none; opacity: 1; } }
+    .modal-header {
+      padding: 20px 24px 16px;
+      display: flex; align-items: center; justify-content: space-between;
+      border-bottom: 1px solid var(--border);
+    }
+    .modal-header h3 { font-size: 1.1rem; font-weight: 700; }
+    .modal-close {
+      width: 32px; height: 32px; border-radius: 99px; display: flex; align-items: center; justify-content: center;
+      background: var(--bg); color: var(--text-secondary); font-size: 1.1rem;
+      transition: all var(--transition);
+    }
+    .modal-close:hover { background: var(--border); color: var(--text); }
+    .modal-body { padding: 20px 24px; }
+    .modal-footer { padding: 14px 24px 20px; display: flex; gap: 10px; justify-content: flex-end; border-top: 1px solid var(--border); }
+
+    /* ===================== ITEM DETAIL MODAL ===================== */
+    .detail-type-band {
+      padding: 10px 24px; font-size: 0.8rem; font-weight: 700;
+      text-transform: uppercase; letter-spacing: .06em;
+    }
+    .detail-type-band.lost { background: var(--lost-bg); color: var(--lost); }
+    .detail-type-band.found { background: var(--found-bg); color: var(--found); }
+    .detail-type-band.returned { background: var(--returned-bg); color: var(--returned); }
+    .detail-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 16px; }
+    .detail-field label { font-size: 0.72rem; font-weight: 600; color: var(--text-light); text-transform: uppercase; letter-spacing: .05em; display: block; margin-bottom: 3px; }
+    .detail-field p { font-size: 0.875rem; color: var(--text); font-weight: 500; }
+    .detail-desc { margin-bottom: 16px; }
+    .detail-desc label { font-size: 0.72rem; font-weight: 600; color: var(--text-light); text-transform: uppercase; letter-spacing: .05em; display: block; margin-bottom: 5px; }
+    .detail-desc p { font-size: 0.875rem; color: var(--text); line-height: 1.6; }
+    .claims-section { margin-top: 16px; border-top: 1px solid var(--border); padding-top: 16px; }
+    .claims-section h4 { font-size: 0.85rem; font-weight: 700; margin-bottom: 10px; color: var(--text); }
+    .claim-item {
+      background: var(--bg); border-radius: var(--radius-sm);
+      padding: 10px 14px; margin-bottom: 8px;
+      border: 1px solid var(--border); font-size: 0.82rem;
+    }
+    .claim-item-name { font-weight: 600; color: var(--text); }
+    .claim-item-contact { color: var(--text-secondary); font-size: 0.78rem; margin-top: 2px; }
+    .claim-item-msg { color: var(--text-secondary); margin-top: 4px; font-style: italic; }
+    .claim-status-badge {
+      display: inline-block; padding: 2px 8px; border-radius: 99px;
+      font-size: 0.7rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; margin-top: 6px;
+    }
+    .claim-status-pending { background: var(--warning-bg); color: var(--warning); border: 1px solid #fde68a; }
+    .claim-status-approved { background: var(--found-bg); color: var(--found); border: 1px solid var(--found-border); }
+
+    /* ===================== RETURNED VIEW ===================== */
+    .section-title {
+      font-size: 1.1rem; font-weight: 700; margin-bottom: 18px;
+      display: flex; align-items: center; gap: 8px;
+    }
+    .section-title span { color: var(--text-secondary); font-weight: 400; font-size: 0.9rem; }
+
+    /* ===================== CLAIM FORM ===================== */
+    .claim-info-box {
+      background: var(--warning-bg); border: 1px solid #fde68a; border-radius: var(--radius-sm);
+      padding: 12px 14px; margin-bottom: 16px; font-size: 0.82rem; color: #92400e;
+      display: flex; gap: 8px;
+    }
+
+    /* ===================== RESPONSIVE ===================== */
+    @media (max-width: 640px) {
+      main { padding: 16px 12px; }
+      .hero { padding: 24px 20px; }
+      .form-body { padding: 20px 18px; }
+      .form-footer { padding: 12px 18px 20px; }
+      .form-header { padding: 20px 18px 16px; }
+      .filters-bar { gap: 8px; }
+    }
+    @media (max-width: 400px) {
+      .header-inner { padding: 0 12px; }
+      .logo-text { display: none; }
+    }
+
+    /* ===================== ANIMATIONS ===================== */
+    .card { animation: cardFadeIn .35s cubic-bezier(.22,.68,0,1.2) both; }
+    @keyframes cardFadeIn { from { opacity: 0; transform: translateY(16px) scale(.97); } to { opacity: 1; transform: none; } }
+    .card:nth-child(1) { animation-delay: .03s; }
+    .card:nth-child(2) { animation-delay: .07s; }
+    .card:nth-child(3) { animation-delay: .11s; }
+    .card:nth-child(4) { animation-delay: .15s; }
+    .card:nth-child(5) { animation-delay: .19s; }
+    .card:nth-child(6) { animation-delay: .23s; }
+    .card:nth-child(n+7) { animation-delay: .26s; }
+
+    /* Button ripple */
+    .btn { position: relative; overflow: hidden; }
+    .btn::after { content:''; position:absolute; inset:0; background:rgba(255,255,255,.18); border-radius:inherit; opacity:0; transition:opacity .15s; }
+    .btn:active::after { opacity:1; }
+
+    /* Nav button active indicator */
+    nav button { position: relative; }
+    nav button.active::after { content:''; position:absolute; bottom:0; left:50%; transform:translateX(-50%); width:20px; height:2.5px; background:var(--primary); border-radius:99px; }
+
+    /* Input focus glow */
+    .form-control:focus { transform: none; }
+
+    /* Card hover — slightly more pronounced lift */
+    .card { transition: transform .2s cubic-bezier(.22,.68,0,1.2), box-shadow .2s ease; }
+    .card:hover { transform: translateY(-5px) scale(1.01); box-shadow: 0 8px 24px rgba(79,70,229,.12), 0 2px 8px rgba(0,0,0,.08); }
+
+    /* Hero stat count-up pulse */
+    .hero-stat-num { transition: transform .15s ease; }
+    .hero-stat-num.bump { animation: statBump .3s ease; }
+    @keyframes statBump { 0%,100%{transform:scale(1)} 50%{transform:scale(1.25)} }
+
+    /* Chip active transition */
+    .chip { transition: all .18s cubic-bezier(.22,.68,0,1.2); }
+    .chip:active { transform: scale(.93); }
+
+    /* ===================== STATUS INDICATOR ===================== */
+    .status-dot {
+      width: 8px; height: 8px; border-radius: 50%; display: inline-block; flex-shrink: 0;
+    }
+    .dot-lost { background: var(--lost); }
+    .dot-found { background: var(--found); }
+    .dot-returned { background: var(--returned); }
+
+    /* ===================== SECTION DIVIDER ===================== */
+    .results-info { font-size: 0.82rem; color: var(--text-secondary); margin-bottom: 14px; }
+
+    /* ===================== LOCATION PICKER ===================== */
+    .location-input-wrap { display: flex; gap: 0; border-radius: var(--radius-sm); overflow: hidden; border: 1.5px solid var(--border); transition: border-color var(--transition), box-shadow var(--transition); }
+    .location-input-wrap:focus-within { border-color: var(--primary); box-shadow: 0 0 0 3px var(--primary-light); }
+    .location-input-wrap .form-control { border: none !important; box-shadow: none !important; border-radius: 0 !important; flex: 1; }
+    .location-input-wrap .form-control:focus { outline: none; box-shadow: none !important; }
+    .map-pick-btn {
+      flex-shrink: 0; padding: 9px 13px;
+      background: var(--primary-light); color: var(--primary);
+      border-left: 1.5px solid var(--border); font-size: .8rem; font-weight: 600;
+      white-space: nowrap; transition: background var(--transition), color var(--transition);
+      cursor: pointer;
+    }
+    .map-pick-btn:hover { background: var(--primary); color: white; }
+    .map-suggestions-box {
+      border: 1.5px solid var(--border); border-radius: var(--radius-sm);
+      background: var(--surface); box-shadow: var(--shadow-lg);
+      max-height: 220px; overflow-y: auto;
+      margin-bottom: 10px;
+    }
+    .map-suggestion {
+      padding: 10px 14px; cursor: pointer; font-size: .875rem;
+      border-bottom: 1px solid var(--border); display: flex; gap: 10px; align-items: flex-start;
+      transition: background var(--transition);
+    }
+    .map-suggestion:last-child { border-bottom: none; }
+    .map-suggestion:hover { background: var(--primary-light); }
+    .map-suggestion-main { font-weight: 600; color: var(--text); }
+    .map-suggestion-sub { font-size: .76rem; color: var(--text-secondary); margin-top: 1px; }
+    .map-no-results { padding: 14px; text-align: center; font-size: .85rem; color: var(--text-secondary); }
+    .map-iframe-embed { width: 100%; height: 100%; border: none; display: block; }
+    .map-loading { display: flex; align-items: center; justify-content: center; height: 100%; font-size: .9rem; color: var(--text-secondary); gap: 8px; }
+
+    /* ===================== IMAGE UPLOAD ===================== */
+    .img-upload-zone {
+      border: 2px dashed var(--border); border-radius: var(--radius-sm);
+      padding: 20px 16px; text-align: center; cursor: pointer;
+      background: var(--bg); transition: border-color var(--transition), background var(--transition);
+      min-height: 90px; display: flex; align-items: center; justify-content: center;
+    }
+    .img-upload-zone:hover, .img-upload-zone.drag-over { border-color: var(--primary); background: var(--primary-light); }
+    .img-upload-zone.has-image { padding: 12px; border-style: solid; border-color: var(--found); background: var(--found-bg); cursor: default; }
+
+    /* Card thumbnail */
+    .card-thumb { width: 100%; height: 160px; object-fit: cover; display: block; border-bottom: 1px solid var(--border); }
+    .card-thumb-placeholder { width: 100%; height: 100px; background: var(--bg); display: flex; align-items: center; justify-content: center; font-size: 2rem; border-bottom: 1px solid var(--border); color: var(--text-light); }
+
+    /* Detail modal image */
+    .detail-image { width: 100%; max-height: 280px; object-fit: cover; display: block; }
+    .detail-image-placeholder { background: var(--bg); height: 100px; display: flex; align-items: center; justify-content: center; font-size: 2.5rem; color: var(--text-light); }
+
+    /* Serial badge */
+    .serial-badge { display:inline-flex;align-items:center;gap:5px;background:var(--warning-bg);border:1px solid #fde68a;border-radius:var(--radius-sm);padding:5px 10px;font-size:.78rem;font-weight:600;color:#92400e;margin-bottom:8px; }
+
+    /* ===================== PHONE INPUT ===================== */
+    .phone-input-row { display: flex; gap: 0; border-radius: var(--radius-sm); overflow: hidden; border: 1.5px solid var(--border); transition: border-color var(--transition), box-shadow var(--transition); }
+    .phone-input-row:focus-within { border-color: var(--primary); box-shadow: 0 0 0 3px var(--primary-light); }
+    .phone-input-row.error { border-color: var(--lost); box-shadow: 0 0 0 3px var(--lost-bg); }
+    .phone-dial-select {
+      border: none !important; box-shadow: none !important; border-radius: 0 !important;
+      width: 130px; flex-shrink: 0; background: var(--bg);
+      border-right: 1.5px solid var(--border) !important;
+      font-size: 0.82rem; padding: 10px 8px;
+      cursor: pointer;
+    }
+    .phone-dial-select:focus { outline: none; box-shadow: none !important; }
+    .phone-number-input {
+      border: none !important; box-shadow: none !important; border-radius: 0 !important;
+      flex: 1; min-width: 0;
+    }
+    .phone-number-input:focus { outline: none; box-shadow: none !important; }
+  </style>
+</head>
+<body>
+
+<!-- HEADER -->
+<header>
+  <div class="header-inner">
+    <div class="logo">
+      <span class="logo-icon">🔍</span>
+      <span style="font-weight:800;color:var(--primary)">FindIt</span>
+      <span class="logo-text">&nbsp;Lost &amp; Found</span>
+    </div>
+    <nav>
+      <button class="active" data-view="board" onclick="showView('board',this)">📋 Board</button>
+      <button data-view="post" onclick="showView('post',this)">➕ Post Item</button>
+      <button data-view="returned" onclick="showView('returned',this)">✅ Returned</button>
+    </nav>
+  </div>
+</header>
+
+<!-- TOAST CONTAINER -->
+<div id="toast-container"></div>
+
+<!-- DETAIL MODAL -->
+<div class="modal-overlay hidden" id="detail-modal-overlay" onclick="closeDetailModal(event)">
+  <div class="modal" id="detail-modal">
+    <div id="detail-modal-content"></div>
+  </div>
+</div>
+
+<!-- CLAIM MODAL -->
+<div class="modal-overlay hidden" id="claim-modal-overlay" onclick="closeClaimModal(event)">
+  <div class="modal" id="claim-modal">
+    <div class="modal-header">
+      <h3>🙋 Claim This Item</h3>
+      <button class="modal-close" onclick="closeClaimModal()">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="claim-info-box">
+        ⚠️ Your contact info will only be shared with the person who posted this item. It will never be shown publicly.
+      </div>
+      <input type="hidden" id="claim-item-id" />
+      <div class="form-group">
+        <label for="claim-name">Your Name <span class="req">*</span></label>
+        <input class="form-control" id="claim-name" type="text" placeholder="Full name" />
+        <div class="error-msg" id="claim-name-err">Name is required.</div>
+      </div>
+      <div class="form-group">
+        <label for="claim-phone">Phone Number <span class="req">*</span></label>
+        <div style="font-size:.74rem;color:var(--text-secondary);margin-bottom:7px;line-height:1.4;">
+          📞 For efficiently verifying ownership and notifying you quickly.
+        </div>
+        <div class="phone-input-row">
+          <select class="form-control phone-dial-select" id="claim-dial" onchange="updatePhonePlaceholder('claim-phone','claim-dial')">
+          </select>
+          <input class="form-control phone-number-input" id="claim-phone" type="tel" placeholder="Enter phone number" oninput="enforcePhoneLength('claim-phone','claim-dial')" />
+        </div>
+        <div class="error-msg" id="claim-phone-err">A valid phone number is required.</div>
+      </div>
+      <div class="form-group">
+        <label for="claim-email">Email Address <span style="font-size:.78rem;color:var(--text-light);font-weight:400;">(Optional)</span></label>
+        <input class="form-control" id="claim-email" type="email" placeholder="For an alternative way to contact you" />
+      </div>
+      <div class="form-group">
+        <label for="claim-message">Why is this yours? <span class="req">*</span></label>
+        <textarea class="form-control" id="claim-message" placeholder="Describe identifying features, where you lost it, etc."></textarea>
+        <div class="error-msg" id="claim-message-err">Please describe why this item is yours.</div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-outline" onclick="closeClaimModal()">Cancel</button>
+      <button class="btn btn-primary" onclick="submitClaim()">Send Claim Request</button>
+    </div>
+  </div>
+</div>
+
+<main>
+  <!-- MAP PICKER MODAL -->
+  <div class="modal-overlay hidden" id="map-modal-overlay" onclick="closeMapModal(event)">
+    <div class="modal" style="max-width:680px;width:100%">
+      <div class="modal-header">
+        <h3>📍 Pick a Location</h3>
+        <button class="modal-close" onclick="closeMapModal()">✕</button>
+      </div>
+      <div class="modal-body" style="padding:0">
+        <!-- Search bar -->
+        <div style="padding:14px 18px 0;border-bottom:1px solid var(--border);">
+          <div style="position:relative;margin-bottom:12px;">
+            <span style="position:absolute;left:11px;top:50%;transform:translateY(-50%);font-size:.9rem;pointer-events:none;">🔎</span>
+            <input id="map-search-input" class="form-control" type="text"
+              placeholder="Search for a place, building, street…"
+              style="padding-left:34px;"
+              oninput="mapSearchDebounced()" onkeydown="if(event.key==='Enter'){event.preventDefault();mapSearch();}" />
+          </div>
+          <!-- Suggestions dropdown -->
+          <div id="map-suggestions" class="map-suggestions-box" style="display:none"></div>
+        </div>
+        <!-- Map container -->
+        <div id="map-container" style="width:100%;height:340px;background:#e8eaed;position:relative;">
+          <div id="map-iframe-wrap" style="width:100%;height:100%;"></div>
+          <!-- Pin overlay shown when user clicks a suggestion -->
+          <div id="map-pin-overlay" style="display:none;position:absolute;inset:0;pointer-events:none;display:flex;align-items:center;justify-content:center;">
+            <div style="font-size:2.5rem;filter:drop-shadow(0 2px 4px rgba(0,0,0,.4));transform:translateY(-50%);">📍</div>
+          </div>
+        </div>
+        <!-- Selected location bar -->
+        <div id="map-selected-bar" style="padding:12px 18px;background:var(--found-bg);border-top:1px solid var(--found-border);display:none;align-items:center;gap:10px;">
+          <span style="font-size:1rem;">📍</span>
+          <span id="map-selected-text" style="font-size:.875rem;font-weight:600;color:#065f46;flex:1;"></span>
+          <button class="btn btn-outline btn-sm" onclick="clearMapSelection()">Clear</button>
+        </div>
+      </div>
+      <div class="modal-footer" style="justify-content:space-between;align-items:center;">
+        <span style="font-size:.78rem;color:var(--text-secondary);">Search or type a custom location above</span>
+        <div style="display:flex;gap:8px;">
+          <button class="btn btn-outline" onclick="closeMapModal()">Cancel</button>
+          <button class="btn btn-primary" id="map-confirm-btn" onclick="confirmMapLocation()" disabled>Confirm Location</button>
+        </div>
+      </div>
+    </div>
+  </div>
+  <!-- BOARD VIEW -->
+  <div class="view active" id="view-board">
+    <div class="hero">
+      <h1>Community Lost &amp; Found Board</h1>
+      <p>Help reunite people with their lost items. Post what you've found or what you're looking for.</p>
+      <div class="hero-stats">
+        <div class="hero-stat">
+          <div class="hero-stat-num" id="stat-lost">0</div>
+          <div class="hero-stat-label">Items Lost</div>
+        </div>
+        <div class="hero-stat">
+          <div class="hero-stat-num" id="stat-found">0</div>
+          <div class="hero-stat-label">Items Found</div>
+        </div>
+        <div class="hero-stat">
+          <div class="hero-stat-num" id="stat-returned">0</div>
+          <div class="hero-stat-label">Returned ✓</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="filters-bar">
+      <div class="search-wrap">
+        <span class="icon">🔎</span>
+        <input class="search-input" id="search-input" type="text" placeholder="Search items, locations…" oninput="applyFilters()" />
+      </div>
+      <select class="filter-select" id="category-filter" onchange="applyFilters()">
+        <option value="">All Categories</option>
+        <option value="Electronics">Electronics</option>
+        <option value="Clothing">Clothing</option>
+        <option value="Bags & Accessories">Bags &amp; Accessories</option>
+        <option value="Keys & Cards">Keys &amp; Cards</option>
+        <option value="Books & Stationery">Books &amp; Stationery</option>
+        <option value="Jewelry">Jewelry</option>
+        <option value="Sports Equipment">Sports Equipment</option>
+        <option value="Food & Drinks">Food &amp; Drinks</option>
+        <option value="Pets">Pets</option>
+        <option value="Other">Other</option>
+      </select>
+      <div class="filter-chips">
+        <button class="chip active-all" data-filter="all" onclick="setTypeFilter('all',this)">All</button>
+        <button class="chip" data-filter="lost" onclick="setTypeFilter('lost',this)">🔴 Lost</button>
+        <button class="chip" data-filter="found" onclick="setTypeFilter('found',this)">🟢 Found</button>
+      </div>
+    </div>
+
+    <div class="results-info" id="results-info"></div>
+    <div class="cards-grid" id="cards-grid"></div>
+  </div>
+
+  <!-- POST FORM VIEW -->
+  <div class="view" id="view-post">
+    <div class="form-container">
+      <div class="form-header">
+        <h2>📌 Post an Item</h2>
+        <p>Report a lost item or something you've found. All fields marked * are required.</p>
+      </div>
+      <div class="form-body">
+        <div class="form-group">
+          <label>Type <span class="req">*</span></label>
+          <div class="type-toggle">
+            <button class="type-btn lost-active" id="type-lost" onclick="selectType('lost')">🔴 I Lost Something</button>
+            <button class="type-btn" id="type-found" onclick="selectType('found')">🟢 I Found Something</button>
+          </div>
+          <input type="hidden" id="form-type" value="lost" />
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="form-name">Item Name <span class="req">*</span></label>
+            <input class="form-control" id="form-name" type="text" placeholder="e.g. Blue Water Bottle" />
+            <div class="error-msg" id="err-name">Item name is required.</div>
+          </div>
+          <div class="form-group">
+            <label for="form-category">Category <span class="req">*</span></label>
+            <select class="form-control" id="form-category">
+              <option value="">Select category…</option>
+              <option>Electronics</option>
+              <option>Clothing</option>
+              <option>Bags &amp; Accessories</option>
+              <option>Keys &amp; Cards</option>
+              <option>Books &amp; Stationery</option>
+              <option>Jewelry</option>
+              <option>Sports Equipment</option>
+              <option>Food &amp; Drinks</option>
+              <option>Pets</option>
+              <option>Other</option>
+            </select>
+            <div class="error-msg" id="err-category">Please select a category.</div>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group" style="grid-column:1/-1">
+            <label for="form-location">Location <span class="req">*</span></label>
+            <div class="location-input-wrap">
+              <input class="form-control" id="form-location" type="text" placeholder="e.g. Library, Floor 2  — or use the map 📍" autocomplete="off" />
+              <button type="button" class="map-pick-btn" id="map-pick-btn-post" onclick="openMapPicker('form-location')" title="Pick on map">
+                📍 Pick on Map
+              </button>
+            </div>
+            <div class="error-msg" id="err-location">Location is required.</div>
+          </div>
+          <div class="form-group">
+            <label for="form-date">Date <span class="req">*</span></label>
+            <input class="form-control" id="form-date" type="date" />
+            <div class="error-msg" id="err-date">Date is required.</div>
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="form-desc">Description <span class="req">*</span></label>
+          <textarea class="form-control" id="form-desc" placeholder="Describe the item — colour, brand, size, any identifying marks…"></textarea>
+          <div class="error-msg" id="err-desc">Description is required.</div>
+        </div>
+
+        <!-- IDENTIFICATION LAYER -->
+        <div class="form-group">
+          <label for="form-serial">Serial / Unique ID <span style="font-size:.78rem;color:var(--text-light);font-weight:400;">(Optional but strongly recommended)</span></label>
+          <input class="form-control" id="form-serial" type="text" placeholder="e.g. Serial no., IMEI, engraving, sticker text, model number…" />
+          <div style="font-size:.74rem;color:var(--text-secondary);margin-top:4px;">🔐 Unique identifiers make it much harder for the wrong person to claim your item.</div>
+        </div>
+
+        <!-- IMAGE SECTION — shown for both types, label changes via JS -->
+        <div class="form-group" id="image-section">
+          <label id="image-section-label">📷 Item Photo <span style="font-size:.78rem;color:var(--text-light);font-weight:400;">(Optional)</span></label>
+          <div id="image-hint" style="font-size:.74rem;color:var(--text-secondary);margin-bottom:8px;line-height:1.5;">A photo helps others recognise the item instantly. Upload one from your device or drag &amp; drop below.</div>
+
+          <!-- Upload zone -->
+          <div class="img-upload-zone" id="img-upload-zone" onclick="document.getElementById('form-img-file').click()" ondragover="imgDragOver(event)" ondragleave="imgDragLeave(event)" ondrop="imgDrop(event)">
+            <div id="img-upload-placeholder">
+              <div style="font-size:2rem;margin-bottom:6px;">🖼️</div>
+              <div style="font-weight:600;font-size:.875rem;color:var(--primary);">Click to upload or drag &amp; drop</div>
+              <div style="font-size:.76rem;color:var(--text-light);margin-top:3px;">JPG, PNG, GIF, WebP · max 5 MB</div>
+            </div>
+            <div id="img-preview-wrap" style="display:none;position:relative;">
+              <img id="img-preview" src="" alt="Preview" style="max-width:100%;max-height:200px;border-radius:6px;display:block;margin:0 auto;" />
+              <button type="button" onclick="clearImage(event)" style="position:absolute;top:4px;right:4px;background:rgba(0,0,0,.55);color:white;border:none;border-radius:99px;width:26px;height:26px;font-size:.85rem;cursor:pointer;display:flex;align-items:center;justify-content:center;">✕</button>
+            </div>
+          </div>
+          <input type="file" id="form-img-file" accept="image/*" style="display:none" onchange="handleImgFile(event)" />
+
+          <!-- Product link — separate from photo -->
+          <div style="margin-top:14px;">
+            <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px;">
+              <span style="font-size:.9rem;">🛒</span>
+              <label for="form-product-url" style="font-size:.82rem;font-weight:600;color:var(--text);margin:0;">
+                Product Page Link <span style="font-size:.78rem;color:var(--text-light);font-weight:400;">(Optional)</span>
+              </label>
+            </div>
+            <div style="font-size:.74rem;color:var(--text-secondary);margin-bottom:7px;line-height:1.5;" id="product-url-hint">
+              Paste the link to this item on Amazon, Flipkart, eBay, or any e-commerce site — so anyone can see the exact model and confirm it's theirs.
+            </div>
+            <input class="form-control" id="form-product-url" type="url"
+              placeholder="https://www.amazon.in/dp/…  or any product page"
+              oninput="handleProductUrl()" />
+            <div class="error-msg" id="err-product-url">Please enter a valid URL (must start with https:// or http://).</div>
+            <!-- Live preview chip once a valid URL is entered -->
+            <div id="product-url-preview" style="display:none;margin-top:8px;padding:8px 12px;background:var(--bg);border:1px solid var(--border);border-radius:var(--radius-sm);align-items:center;gap:10px;font-size:.8rem;">
+              <span>🔗</span>
+              <span style="color:var(--text-secondary);">Visit listing:</span>
+              <a id="product-url-link" href="#" target="_blank" rel="noopener noreferrer"
+                style="color:var(--primary);font-weight:600;word-break:break-all;text-decoration:underline;text-underline-offset:2px;"></a>
+            </div>
+          </div>
+          <!-- keep err-img-url as invisible placeholder so old clear logic doesn't break -->
+          <div id="err-img-url" style="display:none"></div>
+        </div>
+
+        <div class="form-group">
+          <label for="form-poster-name">Your Name <span class="req">*</span></label>
+          <input class="form-control" id="form-poster-name" type="text" placeholder="So claimants can identify who posted" />
+          <div class="error-msg" id="err-poster-name">Your name is required.</div>
+        </div>
+        <div class="form-group">
+          <label for="form-poster-phone">Phone Number <span class="req">*</span></label>
+          <div style="font-size:.74rem;color:var(--text-secondary);margin-bottom:7px;line-height:1.4;">
+            📞 For efficiently notifying you and verifying that the item is yours — your fastest route to recovery.
+          </div>
+          <div class="phone-input-row">
+            <select class="form-control phone-dial-select" id="form-poster-dial" onchange="updatePhonePlaceholder('form-poster-phone','form-poster-dial')">
+            </select>
+          <input class="form-control phone-number-input" id="form-poster-phone" type="tel" placeholder="Enter phone number" oninput="enforcePhoneLength('form-poster-phone','form-poster-dial')" />
+          </div>
+          <div class="error-msg" id="err-poster-phone">A valid phone number is required.</div>
+        </div>
+        <div class="form-group">
+          <label for="form-poster-email">Email Address <span style="font-size:.78rem;color:var(--text-light);font-weight:400;">(Optional)</span></label>
+          <input class="form-control" id="form-poster-email" type="email" placeholder="For an alternative way to contact you" />
+          <div style="font-size:.74rem;color:var(--text-light);margin-top:4px;">Never displayed publicly — only shared with approved claimants.</div>
+        </div>
+      </div>
+      <div class="form-footer">
+        <button class="btn btn-outline" onclick="resetForm()">Clear</button>
+        <button class="btn btn-primary" onclick="submitPost()">📌 Post Item</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- RETURNED VIEW -->
+  <div class="view" id="view-returned">
+    <div class="section-title">✅ Returned Items <span id="returned-count-label"></span></div>
+    <div class="cards-grid" id="returned-grid"></div>
+  </div>
+</main>
+
+<script>
+/* ================================================================
+   DATA LAYER
+================================================================ */
+const STORAGE_KEY = 'findit_listings';
+const CLAIMS_KEY  = 'findit_claims';
+
+function getListings() {
+  try { return JSON.parse(localStorage.getItem(STORAGE_KEY)) || []; }
+  catch { return []; }
+}
+function saveListings(arr) { localStorage.setItem(STORAGE_KEY, JSON.stringify(arr)); }
+function getClaims() {
+  try { return JSON.parse(localStorage.getItem(CLAIMS_KEY)) || []; }
+  catch { return []; }
+}
+function saveClaims(arr) { localStorage.setItem(CLAIMS_KEY, JSON.stringify(arr)); }
+
+/* ================================================================
+   STATE
+================================================================ */
+let typeFilter = 'all';
+let currentDetailId = null;
+
+/* ================================================================
+   NAVIGATION
+================================================================ */
+function showView(view, btn) {
+  document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+  document.querySelectorAll('nav button').forEach(b => b.classList.remove('active'));
+  document.getElementById('view-' + view).classList.add('active');
+  if (btn) btn.classList.add('active');
+  if (view === 'board') renderBoard();
+  if (view === 'returned') renderReturned();
+  if (view === 'post') {
+    document.getElementById('form-date').value = new Date().toISOString().split('T')[0];
+  }
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+/* ================================================================
+   FILTERS
+================================================================ */
+function setTypeFilter(f, btn) {
+  typeFilter = f;
+  document.querySelectorAll('.chip').forEach(c => c.className = 'chip');
+  if (f === 'all') btn.className = 'chip active-all';
+  else if (f === 'lost') btn.className = 'chip active-lost';
+  else if (f === 'found') btn.className = 'chip active-found';
+  applyFilters();
+}
+
+function applyFilters() {
+  const q = document.getElementById('search-input').value.toLowerCase().trim();
+  const cat = document.getElementById('category-filter').value;
+  const listings = getListings().filter(l => l.status === 'active');
+
+  let filtered = listings;
+  if (typeFilter !== 'all') filtered = filtered.filter(l => l.type === typeFilter);
+  if (cat) filtered = filtered.filter(l => l.category === cat);
+  if (q) filtered = filtered.filter(l =>
+    l.name.toLowerCase().includes(q) ||
+    l.location.toLowerCase().includes(q) ||
+    l.description.toLowerCase().includes(q) ||
+    l.category.toLowerCase().includes(q)
+  );
+
+  // Sort newest first
+  filtered.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+
+  renderCards(filtered);
+  const info = document.getElementById('results-info');
+  info.textContent = filtered.length === 0 ? '' : `Showing ${filtered.length} item${filtered.length !== 1 ? 's' : ''}`;
+}
+
+/* ================================================================
+   RENDER BOARD
+================================================================ */
+function renderBoard() {
+  updateStats();
+  applyFilters();
+}
+
+function updateStats() {
+  const all = getListings();
+  const lostCount     = all.filter(l => l.type === 'lost'  && l.status === 'active').length;
+  const foundCount    = all.filter(l => l.type === 'found' && l.status === 'active').length;
+  const returnedCount = all.filter(l => l.status === 'returned').length;
+
+  function setStatAnimated(id, val) {
+    const el = document.getElementById(id);
+    if (el && el.textContent !== String(val)) {
+      el.textContent = val;
+      bumpStat(id);
+    }
+  }
+  setStatAnimated('stat-lost', lostCount);
+  setStatAnimated('stat-found', foundCount);
+  setStatAnimated('stat-returned', returnedCount);
+}
+
+function renderCards(items) {
+  const grid = document.getElementById('cards-grid');
+  if (!items.length) {
+    const q   = document.getElementById('search-input').value.trim();
+    const cat = document.getElementById('category-filter').value;
+    const isFiltered = q || cat || typeFilter !== 'all';
+    const allActive  = getListings().filter(l => l.status === 'active').length;
+
+    if (!isFiltered && allActive === 0) {
+      // Truly empty board — show welcoming onboarding state
+      grid.innerHTML = `
+        <div class="empty-welcome">
+          <div class="empty-welcome-icon">🔍</div>
+          <h2>The board is empty — be the first!</h2>
+          <p>No lost or found items have been posted yet. If you've lost something or found an item, start here.</p>
+          <div class="empty-welcome-actions">
+            <button class="btn btn-primary" style="font-size:.9rem;padding:12px 24px;" onclick="showView('post', document.querySelector('[data-view=post]'))">
+              ➕ Post an Item
+            </button>
+          </div>
+          <div style="display:flex;gap:14px;flex-wrap:wrap;justify-content:center;margin-top:36px;">
+            <div class="empty-welcome-step">
+              <span class="empty-welcome-step-icon">📌</span>
+              <div class="empty-welcome-step-text">
+                <strong>Post your item</strong>
+                <span>Lost or found — fill in a few details and go live instantly.</span>
+              </div>
+            </div>
+            <div class="empty-welcome-step">
+              <span class="empty-welcome-step-icon">🙋</span>
+              <div class="empty-welcome-step-text">
+                <strong>Claim what's yours</strong>
+                <span>See something familiar? Send a claim request with proof.</span>
+              </div>
+            </div>
+            <div class="empty-welcome-step">
+              <span class="empty-welcome-step-icon">✅</span>
+              <div class="empty-welcome-step-text">
+                <strong>Mark as returned</strong>
+                <span>Once reunited, mark it returned to close the loop.</span>
+              </div>
+            </div>
+          </div>
+        </div>`;
+    } else {
+      grid.innerHTML = `<div class="empty-state">
+        <div class="empty-icon">🔎</div>
+        <h3>No results match your search</h3>
+        <p>Try adjusting your filters or search terms, or <button onclick="clearAllFilters()" style="color:var(--primary);font-weight:600;background:none;border:none;cursor:pointer;font-size:inherit;text-decoration:underline;text-underline-offset:2px;">clear all filters</button>.</p>
+      </div>`;
+    }
+    return;
+  }
+  grid.innerHTML = items.map(item => cardHTML(item)).join('');
+}
+
+function cardHTML(item) {
+  const badgeClass = item.type === 'lost' ? 'badge-lost' : 'badge-found';
+  const badgeIcon  = item.type === 'lost' ? '🔴' : '🟢';
+  const badgeLabel = item.type === 'lost' ? 'Lost' : 'Found';
+  const dateStr = formatDate(item.date);
+  const claims = getClaims().filter(c => c.itemId === item.id);
+
+  // Thumbnail — uploaded file (base64) or URL
+  const imgSrc = item.imageData || item.imageUrl || '';
+  const thumbHTML = imgSrc
+    ? `<img class="card-thumb" src="${escHtml(imgSrc)}" alt="${escHtml(item.name)}" onerror="this.style.display='none'" />`
+    : `<div class="card-thumb-placeholder">🖼️</div>`;
+
+  // Serial indicator on card
+  const serialSnip = item.serial
+    ? `<span style="font-size:.72rem;background:var(--warning-bg);color:#92400e;border:1px solid #fde68a;border-radius:4px;padding:1px 6px;font-weight:600;">🔐 ID on file</span> `
+    : '';
+
+  let footerBtns = '';
+  if (item.type === 'found' && item.status === 'active') {
+    footerBtns += `<button class="btn btn-primary btn-sm" onclick="openClaimModal('${item.id}')">🙋 This is mine</button>`;
+  }
+  footerBtns += `<button class="btn btn-outline btn-sm" onclick="openDetailModal('${item.id}')">View Details</button>`;
+  if (item.status === 'active') {
+    footerBtns += `<button class="btn btn-success btn-sm" onclick="markReturned('${item.id}')">✅ Returned</button>`;
+  }
+
+  const claimBadge = claims.length ? `<span style="font-size:.72rem;color:var(--warning);font-weight:600;margin-left:auto;">📩 ${claims.length} claim${claims.length>1?'s':''}</span>` : '';
+
+  const productChip = item.productUrl
+    ? `<a href="${escHtml(item.productUrl)}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" style="font-size:.72rem;color:var(--primary);font-weight:600;background:var(--primary-light);border:1px solid #c7d2fe;border-radius:4px;padding:1px 7px;text-decoration:none;white-space:nowrap;">🛒 Product link</a> `
+    : '';
+
+  return `<div class="card" id="card-${item.id}">
+    ${thumbHTML}
+    <div class="card-header">
+      <span class="card-badge ${badgeClass}">${badgeIcon} ${badgeLabel}</span>
+      <span class="card-category">${escHtml(item.category)}</span>
+    </div>
+    <div class="card-body">
+      <div class="card-title">${escHtml(item.name)}</div>
+      <div class="card-location">📍 ${escHtml(item.location)}</div>
+      <div class="card-desc">${escHtml(item.description)}</div>
+      <div class="card-date">📅 ${dateStr} &nbsp;·&nbsp; ${serialSnip}${productChip}Posted by ${escHtml(item.posterName)}${claimBadge}</div>
+    </div>
+    <div class="card-footer">${footerBtns}</div>
+  </div>`;
+}
+
+/* ================================================================
+   RENDER RETURNED
+================================================================ */
+function renderReturned() {
+  const items = getListings().filter(l => l.status === 'returned');
+  const grid = document.getElementById('returned-grid');
+  document.getElementById('returned-count-label').textContent = items.length ? `(${items.length})` : '';
+
+  if (!items.length) {
+    grid.innerHTML = `<div class="empty-state">
+      <div class="empty-icon">✅</div>
+      <h3>No returned items yet</h3>
+      <p>Items marked as returned will appear here.</p>
+    </div>`;
+    return;
+  }
+
+  items.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+  grid.innerHTML = items.map(item => {
+    const badgeIcon  = item.type === 'lost' ? '🔴' : '🟢';
+    const badgeLabel = item.type === 'lost' ? 'Lost' : 'Found';
+    const imgSrc = item.imageData || item.imageUrl || '';
+    const thumbHTML = imgSrc
+      ? `<img class="card-thumb" src="${escHtml(imgSrc)}" alt="${escHtml(item.name)}" onerror="this.style.display='none'" />`
+      : '';
+    return `<div class="card" style="opacity:.85">
+      ${thumbHTML}
+      <div class="card-header">
+        <span class="card-badge badge-returned">✅ Returned</span>
+        <span class="card-category">${escHtml(item.category)}</span>
+      </div>
+      <div class="card-body">
+        <div class="card-title">${escHtml(item.name)}</div>
+        <div class="card-location">📍 ${escHtml(item.location)}</div>
+        <div class="card-desc">${escHtml(item.description)}</div>
+        <div class="card-date">📅 ${formatDate(item.date)} &nbsp;·&nbsp; Originally ${badgeIcon} ${badgeLabel} · Posted by ${escHtml(item.posterName)}</div>
+      </div>
+      <div class="card-footer">
+        <button class="btn btn-outline btn-sm" onclick="openDetailModal('${item.id}')">View Details</button>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+/* ================================================================
+   MARK RETURNED
+================================================================ */
+function markReturned(id) {
+  const listings = getListings();
+  const idx = listings.findIndex(l => l.id === id);
+  if (idx === -1) return;
+  if (!confirm(`Mark "${listings[idx].name}" as returned? It will be removed from the active board.`)) return;
+  listings[idx].status = 'returned';
+  saveListings(listings);
+  renderBoard();
+  showToast('✅ Item marked as returned!', 'success');
+}
+
+/* ================================================================
+   DETAIL MODAL
+================================================================ */
+function openDetailModal(id) {
+  currentDetailId = id;
+  const item = getListings().find(l => l.id === id);
+  if (!item) return;
+  const claims = getClaims().filter(c => c.itemId === id);
+
+  const bandClass = item.status === 'returned' ? 'returned' : item.type;
+  const bandLabel = item.status === 'returned' ? '✅ Returned' : (item.type === 'lost' ? '🔴 Lost Item' : '🟢 Found Item');
+
+  let claimsHTML = '';
+  if (claims.length) {
+    claimsHTML = `<div class="claims-section">
+      <h4>📩 Claim Requests (${claims.length})</h4>
+      ${claims.map(c => `
+        <div class="claim-item">
+          <div class="claim-item-name">${escHtml(c.name)}</div>
+          <div class="claim-item-contact">Contact: ${escHtml(c.contact)}</div>
+          ${c.message ? `<div class="claim-item-msg">"${escHtml(c.message)}"</div>` : ''}
+          <span class="claim-status-badge claim-status-${c.status}">${c.status === 'pending' ? '⏳ Pending' : '✅ Approved'}</span>
+        </div>`).join('')}
+    </div>`;
+  }
+
+  let actionBtns = '';
+  if (item.type === 'found' && item.status === 'active') {
+    actionBtns += `<button class="btn btn-primary" onclick="closeDetailModal(); openClaimModal('${id}')">🙋 This is mine</button>`;
+  }
+  if (item.status === 'active') {
+    actionBtns += `<button class="btn btn-success" onclick="closeDetailModal(); markReturned('${id}')">✅ Mark as Returned</button>`;
+  }
+
+  document.getElementById('detail-modal-content').innerHTML = `
+    <div class="detail-type-band ${bandClass}">${bandLabel}</div>
+    <div class="modal-header">
+      <h3>${escHtml(item.name)}</h3>
+      <button class="modal-close" onclick="closeDetailModal()">✕</button>
+    </div>
+    ${(item.imageData || item.imageUrl)
+      ? `<img class="detail-image" src="${escHtml(item.imageData || item.imageUrl)}" alt="${escHtml(item.name)}" onerror="this.outerHTML='<div class=detail-image-placeholder>🖼️</div>'" />`
+      : ''}
+    <div class="modal-body">
+      ${item.serial ? `<div class="serial-badge">🔐 Unique ID / Serial: ${escHtml(item.serial)}</div>` : ''}
+      <div class="detail-grid">
+        <div class="detail-field"><label>Category</label><p>${escHtml(item.category)}</p></div>
+        <div class="detail-field"><label>Date</label><p>${formatDate(item.date)}</p></div>
+        <div class="detail-field"><label>Location</label><p>${escHtml(item.location)}</p></div>
+        <div class="detail-field"><label>Posted By</label><p>${escHtml(item.posterName)}</p></div>
+      </div>
+      <div class="detail-desc">
+        <label>Description</label>
+        <p>${escHtml(item.description)}</p>
+      </div>
+      ${item.productUrl ? `
+      <div style="margin-bottom:14px;">
+        <label style="font-size:.72rem;font-weight:600;color:var(--text-light);text-transform:uppercase;letter-spacing:.05em;display:block;margin-bottom:6px;">Product Page</label>
+        <a href="${escHtml(item.productUrl)}" target="_blank" rel="noopener noreferrer"
+          style="display:inline-flex;align-items:center;gap:7px;padding:8px 14px;background:var(--primary-light);color:var(--primary);border-radius:var(--radius-sm);font-size:.82rem;font-weight:600;text-decoration:none;border:1.5px solid #c7d2fe;transition:background .15s;">
+          🛒 View on website ↗
+        </a>
+        <div style="font-size:.72rem;color:var(--text-light);margin-top:5px;word-break:break-all;">${escHtml(item.productUrl)}</div>
+      </div>` : ''}
+      ${claimsHTML}
+    </div>
+    ${actionBtns ? `<div class="modal-footer">${actionBtns}</div>` : ''}
+  `;
+  document.getElementById('detail-modal-overlay').classList.remove('hidden');
+}
+
+function closeDetailModal(e) {
+  if (e && e.target !== document.getElementById('detail-modal-overlay')) return;
+  document.getElementById('detail-modal-overlay').classList.add('hidden');
+}
+
+/* ================================================================
+   CLAIM MODAL
+================================================================ */
+function openClaimModal(id) {
+  document.getElementById('claim-item-id').value = id;
+  clearClaimErrors();
+  document.getElementById('claim-name').value = '';
+  document.getElementById('claim-phone').value = '';
+  document.getElementById('claim-email').value = '';
+  document.getElementById('claim-message').value = '';
+  // Populate dial codes if not yet done
+  if (!document.getElementById('claim-dial').options.length) {
+    populateDialSelect('claim-dial');
+  }
+  document.getElementById('claim-modal-overlay').classList.remove('hidden');
+}
+
+function closeClaimModal(e) {
+  if (e && e.target !== document.getElementById('claim-modal-overlay')) return;
+  document.getElementById('claim-modal-overlay').classList.add('hidden');
+}
+
+function clearClaimErrors() {
+  ['claim-name-err','claim-phone-err','claim-message-err'].forEach(id => {
+    document.getElementById(id).classList.remove('show');
+  });
+  document.getElementById('claim-name').classList.remove('error');
+  document.getElementById('claim-message').classList.remove('error');
+  const phoneRow = document.getElementById('claim-phone').closest('.phone-input-row');
+  if (phoneRow) phoneRow.classList.remove('error');
+}
+
+function submitClaim() {
+  clearClaimErrors();
+  const id      = document.getElementById('claim-item-id').value;
+  const name    = document.getElementById('claim-name').value.trim();
+  const dial    = document.getElementById('claim-dial').value;
+  const phone   = document.getElementById('claim-phone').value.trim();
+  const email   = document.getElementById('claim-email').value.trim();
+  const message = document.getElementById('claim-message').value.trim();
+  let valid = true;
+
+  if (!name)    { showFieldErr('claim-name', 'claim-name-err'); valid = false; }
+  if (!phone || !isValidPhone(phone, dial)) {
+    document.getElementById('claim-phone').closest('.phone-input-row').classList.add('error');
+    document.getElementById('claim-phone-err').classList.add('show');
+    valid = false;
+  }
+  if (!message) { showFieldErr('claim-message', 'claim-message-err'); valid = false; }
+  if (!valid) return;
+
+  const contact = dial + ' ' + phone + (email ? ' | ' + email : '');
+  const claims = getClaims();
+  claims.push({
+    id: 'c' + Date.now(),
+    itemId: id,
+    name, contact, phone: dial + ' ' + phone, email, message,
+    status: 'pending',
+    createdAt: Date.now()
+  });
+  saveClaims(claims);
+  closeClaimModal();
+  renderBoard();
+  showToast('📩 Claim request sent! The poster will be in touch.', 'success');
+}
+
+/* ================================================================
+   POST FORM
+================================================================ */
+function selectType(t) {
+  document.getElementById('form-type').value = t;
+  document.getElementById('type-lost').className  = 'type-btn' + (t === 'lost'  ? ' lost-active'  : '');
+  document.getElementById('type-found').className = 'type-btn' + (t === 'found' ? ' found-active' : '');
+  // Update image section label & hint
+  const lbl  = document.getElementById('image-section-label');
+  const hint = document.getElementById('image-hint');
+  const phint = document.getElementById('product-url-hint');
+  if (t === 'found') {
+    lbl.innerHTML  = '📷 Photo of Found Item <span style="font-size:.78rem;color:var(--text-light);font-weight:400;">(Optional — but very helpful)</span>';
+    hint.textContent = 'Upload a photo of what you found. This helps the rightful owner recognise it without describing every detail.';
+    if (phint) phint.textContent = 'If you know what this item is, paste its product page on Amazon, Flipkart, eBay, or any other site — so the owner can confirm the exact model.';
+  } else {
+    lbl.innerHTML  = '📷 Photo of Lost Item <span style="font-size:.78rem;color:var(--text-light);font-weight:400;">(Optional)</span>';
+    hint.textContent = 'Upload a photo of your lost item from your device.';
+    if (phint) phint.textContent = 'Paste a link to this product on Amazon, Flipkart, eBay, or any e-commerce site — helps people spot the exact model and confirm it\'s yours.';
+  }
+}
+
+function resetForm() {
+  ['form-name','form-location','form-desc','form-poster-name','form-poster-phone','form-poster-email','form-serial','form-product-url'].forEach(id => {
+    document.getElementById(id).value = '';
+  });
+  document.getElementById('form-category').value = '';
+  document.getElementById('form-date').value = new Date().toISOString().split('T')[0];
+  document.getElementById('product-url-preview').style.display = 'none';
+  document.getElementById('err-product-url').classList.remove('show');
+  document.getElementById('form-product-url').classList.remove('error');
+  selectType('lost');
+  clearImage();
+  clearPostErrors();
+}
+
+function clearPostErrors() {
+  ['err-name','err-category','err-location','err-date','err-desc','err-poster-name','err-poster-phone','err-product-url'].forEach(id => {
+    document.getElementById(id).classList.remove('show');
+  });
+  ['form-name','form-category','form-location','form-date','form-desc','form-poster-name','form-product-url'].forEach(id => {
+    document.getElementById(id).classList.remove('error');
+  });
+  const phoneRow = document.getElementById('form-poster-phone') && document.getElementById('form-poster-phone').closest('.phone-input-row');
+  if (phoneRow) phoneRow.classList.remove('error');
+}
+
+function submitPost() {
+  clearPostErrors();
+  const type        = document.getElementById('form-type').value;
+  const name        = document.getElementById('form-name').value.trim();
+  const category    = document.getElementById('form-category').value;
+  const location    = document.getElementById('form-location').value.trim();
+  const date        = document.getElementById('form-date').value;
+  const desc        = document.getElementById('form-desc').value.trim();
+  const posterName  = document.getElementById('form-poster-name').value.trim();
+  const dial        = document.getElementById('form-poster-dial').value;
+  const phone       = document.getElementById('form-poster-phone').value.trim();
+  const email       = document.getElementById('form-poster-email').value.trim();
+
+  let valid = true;
+  if (!name)       { showFieldErr('form-name', 'err-name'); valid = false; }
+  if (!category)   { showFieldErr('form-category', 'err-category'); valid = false; }
+  if (!location)   { showFieldErr('form-location', 'err-location'); valid = false; }
+  if (!date)       { showFieldErr('form-date', 'err-date'); valid = false; }
+  if (!desc)       { showFieldErr('form-desc', 'err-desc'); valid = false; }
+  if (!posterName) { showFieldErr('form-poster-name', 'err-poster-name'); valid = false; }
+  if (!phone || !isValidPhone(phone, dial)) {
+    document.getElementById('form-poster-phone').closest('.phone-input-row').classList.add('error');
+    document.getElementById('err-poster-phone').classList.add('show');
+    valid = false;
+  }
+  if (!valid) return;
+
+  const posterContact = dial + ' ' + phone + (email ? ' | ' + email : '');
+
+  // Image: uploaded file only (base64)
+  const imgData = _currentImgBase64 || '';
+
+  // Product link — validate format if provided
+  const productUrl = document.getElementById('form-product-url').value.trim();
+  if (productUrl && !/^https?:\/\/.+\..+/.test(productUrl)) {
+    showFieldErr('form-product-url', 'err-product-url');
+    return;
+  }
+
+  const listings = getListings();
+  const item = {
+    id: 'i' + Date.now(),
+    type, name, category, location, date, description: desc,
+    serial: document.getElementById('form-serial').value.trim(),
+    imageData: imgData,
+    imageUrl: '',
+    productUrl,
+    posterName,
+    posterPhone: dial + ' ' + phone,
+    posterEmail: email,
+    posterContact,
+    status: 'active',
+    createdAt: Date.now()
+  };
+  listings.push(item);
+  saveListings(listings);
+  resetForm();
+  showToast(`📌 ${type === 'lost' ? 'Lost' : 'Found'} item posted successfully!`, 'success');
+  showView('board', document.querySelector('[data-view="board"]'));
+}
+
+/* ================================================================
+   HELPERS
+================================================================ */
+function clearAllFilters() {
+  document.getElementById('search-input').value = '';
+  document.getElementById('category-filter').value = '';
+  typeFilter = 'all';
+  document.querySelectorAll('.chip').forEach(c => c.className = 'chip');
+  document.querySelector('.chip[data-filter="all"]').className = 'chip active-all';
+  applyFilters();
+}
+
+function bumpStat(id) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.classList.remove('bump');
+  void el.offsetWidth; // reflow
+  el.classList.add('bump');
+}
+function showFieldErr(fieldId, errId) {
+  document.getElementById(fieldId).classList.add('error');
+  document.getElementById(errId).classList.add('show');
+}
+
+function escHtml(str) {
+  return String(str)
+    .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+    .replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+}
+
+function formatDate(dateStr) {
+  if (!dateStr) return '—';
+  const d = new Date(dateStr + 'T00:00:00');
+  return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+}
+
+function showToast(msg, type = 'info') {
+  const container = document.getElementById('toast-container');
+  const toast = document.createElement('div');
+  toast.className = `toast ${type}`;
+  toast.textContent = msg;
+  container.appendChild(toast);
+  setTimeout(() => {
+    toast.classList.add('fade-out');
+    setTimeout(() => toast.remove(), 320);
+  }, 3200);
+}
+
+/* Close modals on Escape */
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') {
+    document.getElementById('detail-modal-overlay').classList.add('hidden');
+    document.getElementById('claim-modal-overlay').classList.add('hidden');
+  }
+});
+
+/* ================================================================
+   MAP LOCATION PICKER
+   Uses OpenStreetMap Nominatim (free, no API key) for geocoding/search
+   and an OSM map embed via iframe for visual confirmation.
+================================================================ */
+let _mapTargetInput = null;
+let _mapSelectedPlace = null;
+let _mapSearchTimer = null;
+const NOMINATIM = 'https://nominatim.openstreetmap.org';
+
+function openMapPicker(targetInputId) {
+  _mapTargetInput = targetInputId;
+  _mapSelectedPlace = null;
+
+  // Reset UI
+  document.getElementById('map-search-input').value = '';
+  document.getElementById('map-suggestions').style.display = 'none';
+  document.getElementById('map-suggestions').innerHTML = '';
+  document.getElementById('map-selected-bar').style.display = 'none';
+  document.getElementById('map-confirm-btn').disabled = true;
+
+  // Load default map (world view) or centre on current field value
+  const currentVal = document.getElementById(targetInputId) ? document.getElementById(targetInputId).value.trim() : '';
+  if (currentVal) {
+    document.getElementById('map-search-input').value = currentVal;
+    renderMap(null, null, 2);
+    mapSearch();
+  } else {
+    renderMap(20, 0, 2);
+  }
+
+  document.getElementById('map-modal-overlay').classList.remove('hidden');
+  setTimeout(() => document.getElementById('map-search-input').focus(), 180);
+}
+
+function closeMapModal(e) {
+  if (e && e.target !== document.getElementById('map-modal-overlay')) return;
+  document.getElementById('map-modal-overlay').classList.add('hidden');
+}
+
+function mapSearchDebounced() {
+  clearTimeout(_mapSearchTimer);
+  _mapSearchTimer = setTimeout(mapSearch, 420);
+}
+
+async function mapSearch() {
+  const q = document.getElementById('map-search-input').value.trim();
+  const box = document.getElementById('map-suggestions');
+
+  if (q.length < 2) { box.style.display = 'none'; return; }
+
+  box.innerHTML = '<div class="map-no-results">🔎 Searching…</div>';
+  box.style.display = 'block';
+
+  try {
+    const url = `${NOMINATIM}/search?q=${encodeURIComponent(q)}&format=json&addressdetails=1&limit=6&accept-language=en`;
+    const res = await fetch(url, { headers: { 'Accept-Language': 'en' } });
+    if (!res.ok) throw new Error('Network error');
+    const data = await res.json();
+
+    if (!data.length) {
+      box.innerHTML = '<div class="map-no-results">No places found. Try a different search.</div>';
+      return;
+    }
+
+    box.innerHTML = data.map((place, i) => {
+      const addr = place.address || {};
+      const main = place.name || place.display_name.split(',')[0];
+      const sub  = buildSubLabel(addr, place.display_name);
+      return `<div class="map-suggestion" onclick="selectMapPlace(${i},'${escAttr(place.display_name)}','${place.lat}','${place.lon}')">
+        <span>📍</span>
+        <div>
+          <div class="map-suggestion-main">${escHtml(main)}</div>
+          <div class="map-suggestion-sub">${escHtml(sub)}</div>
+        </div>
+      </div>`;
+    }).join('');
+    // Store results for reference
+    box._results = data;
+  } catch (err) {
+    box.innerHTML = '<div class="map-no-results">⚠️ Search unavailable. Type a location manually.</div>';
+  }
+}
+
+function buildSubLabel(addr, fallback) {
+  const parts = [];
+  if (addr.road || addr.pedestrian) parts.push(addr.road || addr.pedestrian);
+  if (addr.suburb || addr.neighbourhood) parts.push(addr.suburb || addr.neighbourhood);
+  if (addr.city || addr.town || addr.village) parts.push(addr.city || addr.town || addr.village);
+  if (addr.state) parts.push(addr.state);
+  if (addr.country) parts.push(addr.country);
+  return parts.length ? parts.join(', ') : fallback.split(',').slice(1, 4).join(',').trim();
+}
+
+function escAttr(str) {
+  return String(str).replace(/'/g, "\\'").replace(/"/g, '&quot;');
+}
+
+function selectMapPlace(idx, displayName, lat, lon) {
+  const box = document.getElementById('map-suggestions');
+  const data = box._results;
+  const place = data ? data[idx] : null;
+
+  // Build a clean, short label: "Name, City, Country"
+  let label = displayName;
+  if (place && place.address) {
+    const a = place.address;
+    const parts = [
+      place.name || (a.road || a.pedestrian),
+      a.suburb || a.neighbourhood,
+      a.city || a.town || a.village || a.municipality,
+      a.state,
+      a.country
+    ].filter(Boolean);
+    // Keep at most 4 meaningful parts for readability
+    label = [...new Set(parts)].slice(0, 4).join(', ');
+  }
+
+  _mapSelectedPlace = { label, lat: parseFloat(lat), lon: parseFloat(lon) };
+
+  // Show selected bar
+  document.getElementById('map-selected-text').textContent = label;
+  document.getElementById('map-selected-bar').style.display = 'flex';
+  document.getElementById('map-confirm-btn').disabled = false;
+
+  // Hide suggestions
+  box.style.display = 'none';
+
+  // Update the search input to reflect selection
+  document.getElementById('map-search-input').value = label;
+
+  // Render map centred on the place
+  renderMap(parseFloat(lat), parseFloat(lon), 16);
+}
+
+function clearMapSelection() {
+  _mapSelectedPlace = null;
+  document.getElementById('map-selected-bar').style.display = 'none';
+  document.getElementById('map-confirm-btn').disabled = true;
+  renderMap(20, 0, 2);
+}
+
+function renderMap(lat, lon, zoom) {
+  const wrap = document.getElementById('map-iframe-wrap');
+  if (lat === null) {
+    wrap.innerHTML = '<div class="map-loading">🗺️ Loading map…</div>';
+    return;
+  }
+  // Use OSM embed (free, no key)
+  const src = `https://www.openstreetmap.org/export/embed.html?bbox=${lon-0.01},${lat-0.01},${lon+0.01},${lat+0.01}&layer=mapnik&marker=${lat},${lon}`;
+  wrap.innerHTML = `<iframe class="map-iframe-embed" src="${src}" title="Map" loading="lazy"></iframe>`;
+}
+
+function confirmMapLocation() {
+  if (!_mapSelectedPlace && !document.getElementById('map-search-input').value.trim()) return;
+
+  // Use selected geocoded place label, or fall back to whatever was typed
+  const label = _mapSelectedPlace
+    ? _mapSelectedPlace.label
+    : document.getElementById('map-search-input').value.trim();
+
+  if (_mapTargetInput && label) {
+    document.getElementById(_mapTargetInput).value = label;
+    // Clear any error state
+    document.getElementById(_mapTargetInput).classList.remove('error');
+    const errEl = document.getElementById('err-location');
+    if (errEl) errEl.classList.remove('show');
+  }
+  document.getElementById('map-modal-overlay').classList.add('hidden');
+  showToast('📍 Location set: ' + label, 'success');
+}
+
+/* Also allow confirming by typing + pressing Enter in search bar */
+document.addEventListener('DOMContentLoaded', () => {
+  const si = document.getElementById('map-search-input');
+  if (si) {
+    si.addEventListener('keydown', e => {
+      if (e.key === 'Escape') closeMapModal();
+    });
+  }
+});
+
+/* ================================================================
+   IMAGE UPLOAD HANDLING
+================================================================ */
+let _currentImgBase64 = '';
+
+function handleImgFile(evt) {
+  const file = evt.target.files[0];
+  if (!file) return;
+  if (!file.type.startsWith('image/')) { showToast('Please select an image file.', 'error'); return; }
+  if (file.size > 5 * 1024 * 1024) { showToast('Image must be under 5 MB.', 'error'); return; }
+  const reader = new FileReader();
+  reader.onload = e => {
+    _currentImgBase64 = e.target.result;
+    showImgPreview(_currentImgBase64);
+  };
+  reader.readAsDataURL(file);
+}
+
+function handleProductUrl() {
+  const url = document.getElementById('form-product-url').value.trim();
+  const preview = document.getElementById('product-url-preview');
+  const link    = document.getElementById('product-url-link');
+  const errEl   = document.getElementById('err-product-url');
+  const input   = document.getElementById('form-product-url');
+
+  if (!url) {
+    preview.style.display = 'none';
+    errEl.classList.remove('show');
+    input.classList.remove('error');
+    return;
+  }
+
+  if (/^https?:\/\/.+\..+/.test(url)) {
+    // Valid URL — show preview chip
+    link.href        = url;
+    link.textContent = url.length > 60 ? url.slice(0, 57) + '…' : url;
+    preview.style.display = 'flex';
+    errEl.classList.remove('show');
+    input.classList.remove('error');
+  } else {
+    preview.style.display = 'none';
+  }
+}
+
+function showImgPreview(src) {
+  const zone = document.getElementById('img-upload-zone');
+  const wrap = document.getElementById('img-preview-wrap');
+  const ph   = document.getElementById('img-upload-placeholder');
+  const img  = document.getElementById('img-preview');
+  img.src = src;
+  ph.style.display   = 'none';
+  wrap.style.display = 'block';
+  zone.classList.add('has-image');
+}
+
+function clearImage(evt, urlOnly) {
+  if (evt) { evt.stopPropagation(); }
+  if (!urlOnly) {
+    _currentImgBase64 = '';
+    document.getElementById('form-img-file').value = '';
+  }
+  const zone = document.getElementById('img-upload-zone');
+  const wrap = document.getElementById('img-preview-wrap');
+  const ph   = document.getElementById('img-upload-placeholder');
+  if (zone && wrap && ph) {
+    zone.classList.remove('has-image');
+    wrap.style.display = 'none';
+    ph.style.display   = '';
+    document.getElementById('img-preview').src = '';
+  }
+}
+
+function imgDragOver(e) {
+  e.preventDefault();
+  document.getElementById('img-upload-zone').classList.add('drag-over');
+}
+function imgDragLeave() {
+  document.getElementById('img-upload-zone').classList.remove('drag-over');
+}
+function imgDrop(e) {
+  e.preventDefault();
+  document.getElementById('img-upload-zone').classList.remove('drag-over');
+  const file = e.dataTransfer.files[0];
+  if (!file) return;
+  // Simulate file input
+  const dt = new DataTransfer();
+  dt.items.add(file);
+  const inp = document.getElementById('form-img-file');
+  inp.files = dt.files;
+  handleImgFile({ target: inp });
+}
+
+/* ================================================================
+   COUNTRY DIAL CODES & PHONE FORMATTING
+================================================================ */
+const DIAL_CODES = [
+  { code: '+91',  country: 'IN', name: 'India',               flag: '🇮🇳', digits: 10, format: 'XXXXX XXXXX'     },
+  { code: '+1',   country: 'US', name: 'USA / Canada',        flag: '🇺🇸', digits: 10, format: 'XXX XXX XXXX'    },
+  { code: '+44',  country: 'GB', name: 'United Kingdom',      flag: '🇬🇧', digits: 10, format: 'XXXX XXXXXX'     },
+  { code: '+61',  country: 'AU', name: 'Australia',           flag: '🇦🇺', digits: 9,  format: 'XXX XXX XXX'     },
+  { code: '+86',  country: 'CN', name: 'China',               flag: '🇨🇳', digits: 11, format: 'XXX XXXX XXXX'   },
+  { code: '+81',  country: 'JP', name: 'Japan',               flag: '🇯🇵', digits: 10, format: 'XX XXXX XXXX'    },
+  { code: '+82',  country: 'KR', name: 'South Korea',         flag: '🇰🇷', digits: 10, format: 'XX XXXX XXXX'    },
+  { code: '+49',  country: 'DE', name: 'Germany',             flag: '🇩🇪', digits: 10, format: 'XXX XXXXXXX'     },
+  { code: '+33',  country: 'FR', name: 'France',              flag: '🇫🇷', digits: 9,  format: 'X XX XX XX XX'   },
+  { code: '+39',  country: 'IT', name: 'Italy',               flag: '🇮🇹', digits: 10, format: 'XXX XXX XXXX'    },
+  { code: '+34',  country: 'ES', name: 'Spain',               flag: '🇪🇸', digits: 9,  format: 'XXX XXX XXX'     },
+  { code: '+7',   country: 'RU', name: 'Russia',              flag: '🇷🇺', digits: 10, format: 'XXX XXX XXXX'    },
+  { code: '+55',  country: 'BR', name: 'Brazil',              flag: '🇧🇷', digits: 11, format: 'XX XXXXX XXXX'   },
+  { code: '+52',  country: 'MX', name: 'Mexico',              flag: '🇲🇽', digits: 10, format: 'XXX XXX XXXX'    },
+  { code: '+27',  country: 'ZA', name: 'South Africa',        flag: '🇿🇦', digits: 9,  format: 'XX XXX XXXX'     },
+  { code: '+234', country: 'NG', name: 'Nigeria',             flag: '🇳🇬', digits: 10, format: 'XXX XXX XXXX'    },
+  { code: '+254', country: 'KE', name: 'Kenya',               flag: '🇰🇪', digits: 9,  format: 'XXX XXX XXX'     },
+  { code: '+92',  country: 'PK', name: 'Pakistan',            flag: '🇵🇰', digits: 10, format: 'XXX XXXXXXX'     },
+  { code: '+880', country: 'BD', name: 'Bangladesh',          flag: '🇧🇩', digits: 10, format: 'XXXX XXXXXX'     },
+  { code: '+94',  country: 'LK', name: 'Sri Lanka',           flag: '🇱🇰', digits: 9,  format: 'XX XXX XXXX'     },
+  { code: '+977', country: 'NP', name: 'Nepal',               flag: '🇳🇵', digits: 10, format: 'XXX XXXXXXX'     },
+  { code: '+971', country: 'AE', name: 'UAE',                 flag: '🇦🇪', digits: 9,  format: 'XX XXX XXXX'     },
+  { code: '+966', country: 'SA', name: 'Saudi Arabia',        flag: '🇸🇦', digits: 9,  format: 'XX XXX XXXX'     },
+  { code: '+65',  country: 'SG', name: 'Singapore',           flag: '🇸🇬', digits: 8,  format: 'XXXX XXXX'       },
+  { code: '+60',  country: 'MY', name: 'Malaysia',            flag: '🇲🇾', digits: 9,  format: 'XX XXXX XXXX'    },
+  { code: '+63',  country: 'PH', name: 'Philippines',         flag: '🇵🇭', digits: 10, format: 'XXX XXX XXXX'    },
+  { code: '+62',  country: 'ID', name: 'Indonesia',           flag: '🇮🇩', digits: 11, format: 'XXX XXXX XXXX'   },
+  { code: '+66',  country: 'TH', name: 'Thailand',            flag: '🇹🇭', digits: 9,  format: 'XX XXX XXXX'     },
+  { code: '+84',  country: 'VN', name: 'Vietnam',             flag: '🇻🇳', digits: 9,  format: 'XXX XXX XXX'     },
+  { code: '+20',  country: 'EG', name: 'Egypt',               flag: '🇪🇬', digits: 10, format: 'XXX XXX XXXX'    },
+  { code: '+212', country: 'MA', name: 'Morocco',             flag: '🇲🇦', digits: 9,  format: 'XXX XXXXXX'      },
+  { code: '+90',  country: 'TR', name: 'Turkey',              flag: '🇹🇷', digits: 10, format: 'XXX XXX XXXX'    },
+  { code: '+48',  country: 'PL', name: 'Poland',              flag: '🇵🇱', digits: 9,  format: 'XXX XXX XXX'     },
+  { code: '+31',  country: 'NL', name: 'Netherlands',         flag: '🇳🇱', digits: 9,  format: 'X XX XX XX XX'   },
+  { code: '+46',  country: 'SE', name: 'Sweden',              flag: '🇸🇪', digits: 9,  format: 'XX XXX XXXX'     },
+  { code: '+47',  country: 'NO', name: 'Norway',              flag: '🇳🇴', digits: 8,  format: 'XXXX XXXX'       },
+  { code: '+45',  country: 'DK', name: 'Denmark',             flag: '🇩🇰', digits: 8,  format: 'XXXX XXXX'       },
+  { code: '+358', country: 'FI', name: 'Finland',             flag: '🇫🇮', digits: 9,  format: 'XX XXX XXXX'     },
+  { code: '+41',  country: 'CH', name: 'Switzerland',         flag: '🇨🇭', digits: 9,  format: 'XX XXX XX XX'    },
+  { code: '+43',  country: 'AT', name: 'Austria',             flag: '🇦🇹', digits: 10, format: 'XXX XXX XXXX'    },
+  { code: '+32',  country: 'BE', name: 'Belgium',             flag: '🇧🇪', digits: 9,  format: 'XXX XX XX XX'    },
+  { code: '+351', country: 'PT', name: 'Portugal',            flag: '🇵🇹', digits: 9,  format: 'XXX XXX XXX'     },
+  { code: '+30',  country: 'GR', name: 'Greece',              flag: '🇬🇷', digits: 10, format: 'XXX XXX XXXX'    },
+  { code: '+380', country: 'UA', name: 'Ukraine',             flag: '🇺🇦', digits: 9,  format: 'XX XXX XXXX'     },
+  { code: '+64',  country: 'NZ', name: 'New Zealand',         flag: '🇳🇿', digits: 9,  format: 'XX XXX XXXX'     },
+  { code: '+54',  country: 'AR', name: 'Argentina',           flag: '🇦🇷', digits: 10, format: 'XXX XXX XXXX'    },
+  { code: '+56',  country: 'CL', name: 'Chile',               flag: '🇨🇱', digits: 9,  format: 'X XXXX XXXX'     },
+  { code: '+57',  country: 'CO', name: 'Colombia',            flag: '🇨🇴', digits: 10, format: 'XXX XXX XXXX'    },
+  { code: '+51',  country: 'PE', name: 'Peru',                flag: '🇵🇪', digits: 9,  format: 'XXX XXX XXX'     },
+  { code: '+58',  country: 'VE', name: 'Venezuela',           flag: '🇻🇪', digits: 10, format: 'XXX XXX XXXX'    },
+];
+
+function getDialInfo(code) {
+  return DIAL_CODES.find(d => d.code === code) || null;
+}
+
+function isValidPhone(number, dialCode) {
+  const digits = number.replace(/\D/g, '');
+  if (!digits) return false;
+  const info = getDialInfo(dialCode);
+  if (info) {
+    return digits.length === info.digits;
+  }
+  return digits.length >= 6 && digits.length <= 15;
+}
+
+function updatePhonePlaceholder(inputId, selectId) {
+  const info = getDialInfo(document.getElementById(selectId).value);
+  const input = document.getElementById(inputId);
+  if (info) {
+    // maxLength = digits + number of spaces in format (so formatted entry still fits)
+    const spaces = (info.format.match(/ /g) || []).length;
+    input.maxLength = info.digits + spaces;
+    input.placeholder = info.format + '  (' + info.digits + ' digits)';
+  } else {
+    input.placeholder = 'Enter phone number';
+    input.maxLength = 20;
+  }
+}
+
+/* Strip non-digits to count, enforce exact digit length per country */
+function enforcePhoneLength(inputId, selectId) {
+  const info = getDialInfo(document.getElementById(selectId).value);
+  const input = document.getElementById(inputId);
+  // Remove anything that isn't a digit or space
+  let val = input.value.replace(/[^\d ]/g, '');
+  // Count digits entered so far; cap at country max
+  const digitCount = val.replace(/\D/g, '').length;
+  if (info && digitCount > info.digits) {
+    // Trim trailing digits until we're within the limit
+    let kept = 0;
+    val = val.split('').filter(ch => {
+      if (/\d/.test(ch)) { kept++; return kept <= info.digits; }
+      return true;
+    }).join('');
+  }
+  input.value = val;
+}
+
+function populateDialSelect(selectId) {
+  const sel = document.getElementById(selectId);
+  if (!sel) return;
+  sel.innerHTML = DIAL_CODES.map(d =>
+    `<option value="${d.code}">${d.flag} ${d.code} ${d.name}</option>`
+  ).join('');
+  // Default to India (+91)
+  sel.value = '+91';
+  updatePhonePlaceholder(
+    selectId === 'form-poster-dial' ? 'form-poster-phone' : 'claim-phone',
+    selectId
+  );
+}
+
+/* ================================================================
+   INIT
+================================================================ */
+// Clear any previously seeded sample data so the board starts fresh
+(function purgeSamples() {
+  if (localStorage.getItem('findit_seeded')) {
+    const listings = getListings();
+    const cleaned  = listings.filter(l => !l.id.startsWith('s'));
+    saveListings(cleaned);
+    localStorage.removeItem('findit_seeded');
+  }
+})();
+
+document.getElementById('form-date').value = new Date().toISOString().split('T')[0];
+populateDialSelect('form-poster-dial');
+// Claim dial populated on first open
+renderBoard();
+</script>
+</body>
+</html>>
